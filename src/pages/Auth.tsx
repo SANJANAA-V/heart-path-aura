@@ -22,7 +22,11 @@ const Auth = () => {
       setProfile({ parentName, email, childName, childAge });
     } else {
       // For demo, create a profile on login too
-      setProfile((prev) => prev ?? { parentName: "Parent", email, childName: "Child", childAge: 6 });
+      // For demo login, use existing profile or create default
+      const existing = localStorage.getItem("aura-profile");
+      if (!existing) {
+        setProfile({ parentName: "Parent", email, childName: "Child", childAge: 6 });
+      }
     }
     setIsLoggedIn(true);
     navigate("/parent-form");
