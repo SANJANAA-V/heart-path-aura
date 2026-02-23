@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAura } from "@/contexts/AuraContext";
 
@@ -57,6 +57,63 @@ const Games = () => {
 
   // Game 4 state
   const [calmPhase, setCalmPhase] = useState<"calm" | "flash" | "done">("calm");
+
+  // Audio refs for Calm or Chaos
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const stopAllAudio = useCallback(() => {
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close();
+      audioCtxRef.current = null;
+    }
+  }, []);
+
+  const playCalmMusic = useCallback(() => {
+    stopAllAudio();
+    const ctx = new AudioContext();
+    audioCtxRef.current = ctx;
+    // Gentle C-major arpeggio: C4, E4, G4, C5
+    const freqs = [261.6, 329.6, 392.0, 523.3];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.6;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.07, t + 0.4);
+      gain.gain.linearRampToValueAtTime(0.04, t + 1.2);
+      gain.gain.linearRampToValueAtTime(0, t + 2.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 2.5);
+    });
+  }, [stopAllAudio]);
+
+  const playChaosSound = useCallback(() => {
+    stopAllAudio();
+    const ctx = new AudioContext();
+    audioCtxRef.current = ctx;
+    // Rapid discordant square-wave blasts
+    const freqs = [880, 550, 770, 440, 660, 330, 990];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    });
+  }, [stopAllAudio]);
+
+  // Stop audio on unmount
+  useEffect(() => () => stopAllAudio(), [stopAllAudio]);
 
   const games: { id: GameId; label: string; emoji: string }[] = [
     { id: "face", label: "Find the Face", emoji: "😊" },
@@ -150,17 +207,23 @@ const Games = () => {
   useEffect(() => {
     if (currentGame === "calm") {
       setCalmPhase("calm");
-      const timer1 = setTimeout(() => setCalmPhase("flash"), 5000);
+      playCalmMusic();
+      const timer1 = setTimeout(() => {
+        setCalmPhase("flash");
+        playChaosSound();
+      }, 5000);
       const timer2 = setTimeout(() => {
+        stopAllAudio();
         setCalmPhase("done");
         setTimeout(() => nextGame("calm", { responseTime: 1000 }), 2000);
       }, 6500);
       return () => {
         clearTimeout(timer1);
         clearTimeout(timer2);
+        stopAllAudio();
       };
     }
-  }, [currentGame]);
+  }, [currentGame, playCalmMusic, playChaosSound, stopAllAudio]);
 
   return (
     <div className="min-h-[calc(100vh-64px)] flex flex-col items-center px-4 py-8">
@@ -274,14 +337,15 @@ const Games = () => {
               {calmPhase === "calm" && (
                 <div className="aura-card !p-12 space-y-4" style={{ animation: "gentle-pulse 3s ease-in-out infinite" }}>
                   <span className="text-6xl block">🎵</span>
-                  <p className="text-xl font-bold text-foreground">Relax and watch...</p>
-                  <p className="text-muted-foreground">Soft, calming moment</p>
+                  <p className="text-xl font-bold text-foreground">Relax and listen...</p>
+                  <p className="text-muted-foreground">Soft, calming music 🎶</p>
                 </div>
               )}
               {calmPhase === "flash" && (
-                <div className="aura-card !p-12 bg-aura-warning/20 space-y-4">
+                <div className="aura-card !p-12 bg-aura-warning/20 space-y-4" style={{ animation: "gentle-shake 0.3s ease-in-out 4" }}>
                   <span className="text-6xl block">🔔</span>
-                  <p className="text-xl font-bold text-foreground">Ding!</p>
+                  <p className="text-xl font-bold text-foreground">Chaos! 🌪️</p>
+                  <p className="text-muted-foreground">Did that feel different?</p>
                 </div>
               )}
               {calmPhase === "done" && (
